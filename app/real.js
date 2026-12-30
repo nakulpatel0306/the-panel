@@ -37,7 +37,7 @@ function realVoices(mac, desktop, note) {
     }
     return w;
   }
-  const VER = "3", store_v = () => { try { return localStorage.getItem("panel.realVer"); } catch { return VER; } }, set_v = () => { try { localStorage.setItem("panel.realVer", VER); } catch { /* fine */ } };
+  const VER = "4", store_v = () => { try { return localStorage.getItem("panel.realVer"); } catch { return VER; } }, set_v = () => { try { localStorage.setItem("panel.realVer", VER); } catch { /* fine */ } };
   const mark = ok => ok ? fs.writeFile(dir() + "/done.txt", PKG) : fs.rm(dir() + "/done.txt", { force: true }).catch(() => {});
   return { has, setup, worker, mark };
 }

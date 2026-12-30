@@ -6,7 +6,7 @@ const TALK = [
   ["dex", "milo", "Me. Interview first. You can’t get an extension on an interview.", "t2", 3.3],
   ["juno", "dex", "Okay, but the essay’s half done. Give me tomorrow morning and it’s off the list.", "t3", 4.5],
   ["sol", "you", "So, essay tomorrow at nine, interview prep after lunch. And tomorrow night’s still yours.", "t4", 5.3],
-  ["remy", "you", "Fine by me. The side project’s survived worse.", "t5", 3.4]
+  ["remy", "you", "Fine by me. The side project’s survived worse.", "t5", 2.8]
 ];
 const TEAM = {
   milo: { role: "Your everyday buddy, and the one in charge", bio: "Easygoing, quick and a bit dry. He handles small talk, news, weather and quick answers, and works out who should take the rest.", asks: ["What’s in the news today?", "What am I avoiding right now?", "Give me three things I can finish in ten minutes each"] },

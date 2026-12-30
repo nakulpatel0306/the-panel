@@ -94,6 +94,16 @@ function sayLocal(w, x) { if (!x) return; const l = lineOf(w, "YOU", x); record(
 /* ---------- speaking ---------- */
 function speakLine(l) {
   l.id = "l" + ++seq; waiting.set(l.id, l);
+  // While the good voices load, lines wait for them instead of starting in a different one.
+  if (held.length || (S.voice && !tts && !S.wantMac && S.source === "loading")) { held.push(l); if (held.length === 1) release(Date.now()); return; }
+  sayNow(l);
+}
+const held = [];
+function release(since) {
+  if (S.source === "loading" && !tts && S.voice && Date.now() - since < 15000) return setTimeout(release, 120, since);
+  for (const l of held.splice(0)) if (waiting.has(l.id)) sayNow(l);
+}
+function sayNow(l) {
   if (S.voice && tts) tts.add([{ text: l.x, voice: vo(l.w), id: l.id, gapBeforeMs: 120 }], { language: "en", rate: S.rate }).then(() => { waiting.delete(l.id); if (tts?.cost) note("voiceCost", +tts.cost().toFixed(2)); }, e => ttsFail(e, l));
   else { capQ.push(l); pump(); }
 }
@@ -104,9 +114,10 @@ function ttsFail(e, l) {
   else if (e?.code === "rate_limited") tip("That's a lot of talking for one hour. They'll type for now.");
   capQ.push(l); pump();
 }
+// Only American voices, and never the novelty ones. Samantha is on every Mac.
 function macVoice(w) {
-  const all = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)), i = ids.indexOf(w);
-  return CAST[w].mac.map(n => all.find(v => v.name.startsWith(n) && /enhanced|premium/i.test(v.name)) ?? all.find(v => v.name.startsWith(n))).find(Boolean) ?? all[i % Math.max(1, all.length)];
+  const all = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang)), named = n => all.find(v => v.name.startsWith(n) && /enhanced|premium/i.test(v.name)) ?? all.find(v => v.name.startsWith(n));
+  return [...CAST[w].mac, "Samantha"].map(named).find(Boolean) ?? all[0];
 }
 function pump() {
   if (capOn) return; const l = capQ.shift();
@@ -572,7 +583,7 @@ async function setupReal() {
   catch (e) { S.source = was; note("setup", String(e?.message ?? e).slice(0, 160)); tip(e?.said ?? "That didn't finish. Press Set up again.", 20000); if (S.tab === "set") pane(); }
 }
 let builtIn = null;
-function useBuilt() { const go = () => { if (S.active || capOn || waiting.size) return setTimeout(go, 800); tts = S.wantMac ? null : builtIn; if (tts && !tts.hooked) { tts.hooked = true; hookTts(); } }; go(); }
+function useBuilt() { const go = () => { if (S.active || capOn || waiting.size > held.length) return setTimeout(go, 800); tts = S.wantMac ? null : builtIn; if (tts && !tts.hooked) { tts.hooked = true; hookTts(); } }; go(); }
 function hookTts() {
   tts.setRate?.(S.rate); tts.onLine(({ id }) => { const l = waiting.get(id); if (l) setActive(l); });
   tts.onState(({ state, reason }) => { if (state !== "idle") return; if (reason === "viewer_stopped") { ctl?.abort(); capQ = []; waiting.clear(); after = []; S.busy = false; } if (!capOn) { setActive(null); setTimeout(finished, 30); } });

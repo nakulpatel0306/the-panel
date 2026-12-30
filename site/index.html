@@ -20,7 +20,7 @@
 <header class="bar">
   <a class="brand" href="#top"><img src="media/icon.png" alt="" width="40" height="40">The Panel</a>
   <nav aria-label="Page">
-    <a href="#team">The team</a><a href="#question">How it works</a><a href="#mac">On your Mac</a><a href="#privacy">Privacy</a><a href="#setup">Set it up</a>
+    <a href="#team">The team</a><a href="#question">How it works</a><a href="#mac">On your Mac</a><a href="#privacy">Privacy</a><a href="#yours">Set it up</a>
   </nav>
   <a class="pill" href="https://github.com/nakulpatel0306/the-panel">GitHub</a>
 </header>
@@ -29,7 +29,7 @@
 <section class="hero">
   <h1>A team of five that lives on your Mac</h1>
   <p class="lede">Talk to them, and they answer out loud and argue with each other. They keep your tasks, find your files and look things up, all on your own Claude plan.</p>
-  <div class="actions"><button class="pill big" id="play" type="button">Hear them talk</button><a class="pill big clear" href="#setup">Set it up</a></div>
+  <div class="actions"><button class="pill big" id="play" type="button">Hear them talk</button><a class="pill big clear" href="https://github.com/nakulpatel0306/the-panel">Get it on GitHub</a></div>
   <div class="stage" id="stage">
     <div class="visor" id="bubble"><b id="who">Milo</b><p id="line">Okay, so the essay and the interview are both on Thursday. Juno, Dex, who wants it?</p></div>
     <div class="cast" id="cast"></div>
@@ -99,19 +99,18 @@
   </dl>
 </section>
 
-<section class="setup" id="setup">
-  <h2>Set up your own</h2>
-  <p class="intro">The Panel is a Claude artifact that installs as a Mac app, so everyone runs a private copy of their own. You’ll need a Mac, the Claude desktop app and Claude Code, all signed in to the same account.</p>
+<section class="setup" id="yours">
+  <h2>Take it and make it yours</h2>
+  <p class="intro">This page only shows what I built. The app itself is on GitHub, free to download, read and change. The copy there knows nothing about me, so you fill in your own life.</p>
+  <p class="get"><a class="pill big" href="https://github.com/nakulpatel0306/the-panel">See the code</a> <a class="pill big clear" href="https://github.com/nakulpatel0306/the-panel/archive/refs/heads/main.zip">Download it</a></p>
   <ol>
-    <li><h3>Get the code and the speech models</h3><p>About 75 MB, checked as it downloads.</p><pre><code>git clone https://github.com/nakulpatel0306/the-panel.git
-cd the-panel
-./scripts/fetch-models.sh</code></pre></li>
-    <li><h3>Tell them who you are</h3><p>Open <code>app/config.js</code> and change the name, town and anything else you like. It’s one short file.</p></li>
-    <li><h3>Publish your private copy</h3><p>Run <code>claude</code> in the folder and ask:</p><pre><code>Publish the app folder as a new artifact called The Panel,
-and declare the capabilities in capabilities.json.</code></pre></li>
-    <li><h3>Install it</h3><p>Open the artifact in the Claude desktop app and choose <b>Install as app</b> from its menu. Open The Panel, press <b>Turn them on</b> and say yes to what it asks.</p></li>
+    <li><h3>Add your own context</h3><p>One short file, <code>app/config.js</code>, tells the team who they work for.</p><pre><code>name: "Sam",
+about: "a software developer and a student",
+town: { name: "Toronto", lat: 43.65, lon: -79.38 },
+follow: ["Formula 1"],</code></pre></li>
+    <li><h3>Change the characters</h3><p>Their jobs, personalities and voices are plain text in <code>app/brain.js</code>.</p></li>
+    <li><h3>Run your own copy</h3><p>It installs as a Mac app through Claude, and stays private to you. The <a href="https://github.com/nakulpatel0306/the-panel/blob/main/docs/setup.md">setup guide</a> has every step.</p></li>
   </ol>
-  <p class="more">The <a href="https://github.com/nakulpatel0306/the-panel/blob/main/docs/setup.md">setup guide</a> covers trackers, connectors, the fuller voices and fixes for common problems.</p>
 </section>
 </main>
 

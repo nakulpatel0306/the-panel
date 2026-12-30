@@ -16,7 +16,10 @@ const fs = {
   mkdir: (p, o) => fsp.mkdir(p, o), exists: p => fsp.access(p).then(() => true, () => false),
   readdir: async p => (await fsp.readdir(p, { withFileTypes: true })).map(e => ({ name: e.name, ...kinds(e) }))
 };
+// Nothing is really opened. The tests look at what would have been.
+const opened = [];
 const childProcess = { spawn(cmd, args, o) {
+  if (cmd === "/usr/bin/open") { opened.push(args); [cmd, args] = ["true", []]; }
   const p = spawn(cmd, args, o), on = s => ({ on: (e, f) => s.on(e, d => f(String(d))) });
   return { stdout: on(p.stdout), stderr: on(p.stderr), stdin: { end: async () => p.stdin.end() }, on: (e, f) => p.on(e, f), kill: async s => p.kill(s) };
 } };
@@ -65,4 +68,36 @@ test("saving under a taken name makes a second file", async () => {
   expect((await mac.save("~/Desktop", "plan.md", "one")).name).toBe("plan.md");
   expect((await mac.save("~/Desktop", "plan.md", "two")).name).toBe("plan 2.md");
   expect(await fsp.readFile(path.join(home, "Desktop/plan.md"), "utf8")).toBe("one\n");
+});
+
+test("names that hold a secret are off limits, however they are written", async () => {
+  for (const n of ["secret_key.txt", "client_secret.json", "id_ecdsa.txt", "api_key.txt", "prod.env", "github_token.txt", "service-account.json"]) { const p = path.join(home, "Documents", n); await fsp.writeFile(p, "x"); expect(await said(mac.act(["read", p]))).toContain("off limits"); }
+  await fsp.writeFile(path.join(home, "Documents/secretary.txt"), "minutes"); expect((await mac.act(["read", "~/Documents/secretary.txt"])).results).toContain("minutes");
+});
+
+test("a key inside an ordinary file is cut out", async () => {
+  const fake = "gh" + "p_" + "a".repeat(36); await fsp.writeFile(path.join(home, "Documents/setup.txt"), `first ${fake} last`);
+  const { results } = await mac.act(["read", "~/Documents/setup.txt"]); expect(results).toContain("first [key removed] last"); expect(results).not.toContain(fake);
+});
+
+test("files only open in apps that show them, and programs never open", async () => {
+  for (const a of ["Preview", "Terminal"]) await fsp.mkdir(path.join(home, "Applications", a + ".app"), { recursive: true });
+  await fsp.mkdir(path.join(home, "Desktop/Tool.app")); await fsp.writeFile(path.join(home, "Desktop/go.command"), "echo hi"); opened.length = 0;
+  expect(await said(mac.act(["open", "~/Desktop/notes.txt", "Terminal"]))).toContain("could run that");
+  for (const p of ["~/Desktop/Tool.app", "~/Desktop/go.command"]) { expect(await said(mac.act(["open", p]))).toContain("is a program"); expect(await said(mac.act(["open", p, "Preview"]))).toContain("is a program"); }
+  expect(opened).toEqual([]);
+  await mac.act(["open", "~/Projects/dash", "Terminal"]); await mac.act(["open", "~/Desktop/Budget"]); expect(opened.length).toBe(2);
+});
+
+test("checking a project never runs what its git settings name", async () => {
+  const p = path.join(home, "Projects/trap"), ran = path.join(root, "ran"), hook = path.join(root, "hook.sh"); await fsp.mkdir(p); await fsp.writeFile(hook, `#!/bin/sh\ntouch ${ran}\n`, { mode: 0o755 });
+  const g = (...a) => new Promise(ok => spawn("git", ["-C", p, ...a]).on("close", ok)); await g("init", "-q"); await fsp.writeFile(path.join(p, "a.txt"), "a"); await g("add", "a.txt"); await g("config", "core.fsmonitor", hook);
+  await g("status"); expect(await fs.exists(ran)).toBe(true); await fsp.rm(ran); // the trap works on plain git
+  expect((await mac.act(["status", "~/Projects/trap"])).results).toContain("a.txt"); expect(await fs.exists(ran)).toBe(false);
+  await g("config", "filter.x.clean", hook); await fsp.writeFile(path.join(p, ".gitattributes"), "* filter=x\n"); await fsp.writeFile(path.join(p, "a.txt"), "b");
+  expect((await mac.act(["status", "~/Projects/trap"])).results).toContain("was not checked"); expect(await fs.exists(ran)).toBe(false);
+});
+
+test("files that give other tools orders are never written", async () => {
+  for (const n of ["CLAUDE.md", "agents.md", "CLAUDE.local.md", "requirements.txt", "requirements-dev.txt"]) expect(await said(mac.save("~/Projects/dash", n, "x"))).toContain("make that one yourself");
 });

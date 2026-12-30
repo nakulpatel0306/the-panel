@@ -18,7 +18,13 @@ function macTools(desktop, { readFile, note }) {
   }
 
   /* ---------- what is off limits ---------- */
-  const SECRET = /^\.|\.(pem|key|p12|pfx|keychain|keychain-db|kdbx|ovpn|ppk)$|id_(rsa|ed25519)|passwords?|secrets?\b|credentials?|recovery.?(codes?|key)|seed.?phrase|private.?key/i;
+  const SECRET = /^\.|\.(pem|key|p12|pfx|keychain|keychain-db|kdbx|ovpn|ppk|jks|keystore|gpg|1pux)$|\.env(\.|$)|id_(rsa|dsa|ecdsa|ed25519)|password|passwd|secret(?!ar)|credential|recovery.?(codes?|key)|seed.?phrase|private.?key|api.?key|service.?account|(access|auth|api|bearer|refresh|bot|github|slack).?token|^tokens?\.(txt|json|ya?ml)$/i;
+  // Keys also turn up inside ordinary files, so they are cut from any text before the team sees it.
+  const KEYS = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)|\b(AKIA|ASIA)[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAIza[\w-]{30,}/g;
+  const redact = t => t.replace(KEYS, "[key removed]");
+  // Things that run when they are opened. Some of them look like folders.
+  const PROGRAM = /\.(app|appex|command|tool|terminal|workflow|action|service|pkg|mpkg|dmg|prefpane|saver|plugin|bundle|kext|scptd?|applescript|jar|jnlp|webloc|inetloc|fileloc|url)$/i;
+  const harmless = p => p.split("/").some(x => PROGRAM.test(x)) ? fail("That is a program, so it was not opened.") : p;
   async function safe(p, { write = false } = {}) {
     let real = await fs.realpath(p).catch(() => null); if (!real) { if (!write) fail(`${base(p)} is not there.`); real = J(await fs.realpath(dir(p)).catch(() => fail("That folder is not there.")), base(p)); }
     const H = await fs.realpath(home).catch(() => home); if (real !== H && !real.startsWith(H + "/")) fail("That's outside your home folder, so it's off limits.");
@@ -49,11 +55,11 @@ function macTools(desktop, { readFile, note }) {
   const place = s => PLACES.find(([r]) => r.test(s ?? ""));
   // Folder words can carry a place, like career folder on desktop.
   async function folder(said) {
-    const s = String(said ?? "").trim(); if (!s) return null; if (/^[~/]/.test(s)) { const p = s.replace(/^~/, home); return (await fs.stat(p).catch(() => null))?.isDirectory ? safe(p) : null; }
+    const s = String(said ?? "").trim(); if (!s) return null; if (/^[~/]/.test(s)) { const p = s.replace(/^~/, home); return (await fs.stat(p).catch(() => null))?.isDirectory ? harmless(await safe(p)) : null; }
     const pl = place(s), root = pl ? J(home, pl[1]) : null, ks = keys(s); if (root && !ks.length) return root;
     const roots = root ? [root] : ["Desktop", "Documents", "Downloads", "Projects", "Developer", "Sites", ...ME.folders].map(x => J(home, x)); let all = [];
     for (const r of roots) all.push(...await walk(r, { depth: root ? 4 : 2, dirsOnly: true, max: 5000 })); if (!root) all.push(...(await list(home)).filter(e => e.isDirectory && e.name !== "Library").map(e => ({ path: J(home, e.name), name: e.name, isDir: true, d: 0 })));
-    const best = all.map(f => ({ ...f, s: score(f.name, ks) - f.d * .04 })).filter(f => f.s >= .55).sort((a, b) => b.s - a.s); return best[0] ? safe(best[0].path) : null;
+    const best = all.map(f => ({ ...f, s: score(f.name, ks) - f.d * .04 })).filter(f => f.s >= .55).sort((a, b) => b.s - a.s); return best[0] ? harmless(await safe(best[0].path)) : null;
   }
   const KIND = { pdf: ["pdf"], word: ["docx", "doc", "pages"], doc: ["docx", "doc", "pages"], docx: ["docx"], picture: ["png", "jpg", "jpeg", "heic", "webp"], image: ["png", "jpg", "jpeg", "heic", "webp"], photo: ["jpg", "jpeg", "heic", "png"], screenshot: ["png"], spreadsheet: ["xlsx", "csv", "numbers"], excel: ["xlsx", "xls"], csv: ["csv"], slides: ["pptx", "key"], powerpoint: ["pptx"], notebook: ["ipynb"], video: ["mp4", "mov"], zip: ["zip"] };
   async function find(what, where) {
@@ -100,14 +106,18 @@ function macTools(desktop, { readFile, note }) {
   async function apps() { if (appCache) return appCache; const all = []; for (const r of ["/Applications", "/System/Applications", "/System/Applications/Utilities", "/Applications/Utilities", J(home, "Applications")]) for (const e of await fs.readdir(r).catch(() => [])) if (e.name.endsWith(".app")) all.push({ name: e.name.slice(0, -4), path: J(r, e.name) }); return appCache = all; }
   async function app(said) { const s = words(said).filter(w => !/^(my|the|app|application|up|a)$/.test(w)).join(" "), all = await apps(), want = ALIAS[s] ?? s, q = squash(want); return q ? all.find(a => squash(a.name) === q) ?? (q.length > 3 ? all.find(a => squash(a.name).startsWith(q)) ?? all.find(a => near(squash(a.name), q)) : null) : null; }
   const openIn = async (a, p) => { const r = await run("/usr/bin/open", p ? ["-a", a.path, p] : ["-a", a.path]); if (r.code) fail(`${a.name} would not open.`); };
+  // Handing a file to a terminal or an installer can run it, so files only go to apps that show or edit them.
+  const VIEWERS = /^(Visual Studio Code|Cursor|Zed|Windsurf|Xcode|Sublime Text|Nova|PyCharm|IntelliJ IDEA|WebStorm|Android Studio|TextEdit|Preview|Finder|Microsoft (Word|Excel|PowerPoint)|Pages|Numbers|Keynote|LibreOffice|Adobe Acrobat|Google Chrome|Safari|Firefox|Arc|Obsidian|Typora|Figma|Photos|QuickTime Player|VLC)\b/i;
+  const TERMINALS = /^(Terminal|iTerm|Ghostty|Warp|kitty|Alacritty|WezTerm)\b/i;
+  async function fits(a, p) { harmless(p); const isDir = (await fs.stat(p)).isDirectory; if (!VIEWERS.test(a.name) && !(isDir && TERMINALS.test(a.name))) fail(`${a.name} could run that, so open it yourself.`); }
   // sure is true when it was a clear match, so the app can skip asking Claude.
   async function open(what, inApp) {
     what = String(what ?? "").trim();
-    if (inApp) { const a = await app(inApp) ?? fail(`${inApp} is not installed.`); const pj = await project(what).catch(() => null) ?? { path: await folder(what) ?? String(await one(what)) }; const p = await safe(pj.path); await openIn(a, p); if (pj.path) projCache && (projCache.at = 0); return { said: `Opened ${pj.name ?? base(p)} in ${a.name}.`, name: pj.name ?? base(p), app: a.name, guess: !!pj.guess, others: (pj.others ?? []).map(o => o.name), venv: pj.python ? pj.venv || "none" : undefined }; }
+    if (inApp) { const a = await app(inApp) ?? fail(`${inApp} is not installed.`); const pj = await project(what).catch(() => null) ?? { path: await folder(what) ?? String(await one(what)) }; const p = await safe(pj.path); await fits(a, p); await openIn(a, p); if (pj.path) projCache && (projCache.at = 0); return { said: `Opened ${pj.name ?? base(p)} in ${a.name}.`, name: pj.name ?? base(p), app: a.name, guess: !!pj.guess, others: (pj.others ?? []).map(o => o.name), venv: pj.python ? pj.venv || "none" : undefined }; }
     const k = words(what).filter(w => !/^(my|the|a|up|site|website|page|dot|com)$/.test(w)).join(" "), a = /folder|project|file/i.test(what) ? null : await app(what); if (a) { await openIn(a); return { said: `Opened ${a.name}.`, name: a.name, app: a.name }; }
     if (SITE[k]) { await run("/usr/bin/open", [SITE[k]]); return { said: `Opened ${k}.`, name: k }; }
-    const f = /\.[a-z0-9]{2,5}$|pdf|resume|file|doc\b/i.test(what) && !/folder/i.test(what) ? null : await folder(what); if (f) { await run("/usr/bin/open", [f]); return { said: `Opened the ${base(f)} folder.`, name: base(f) }; }
-    const p = await one(what); await shell.openPath(String(p)).catch(e => fail(/EPERM/.test(e.message) ? "That is a program, so it was not opened." : `${base(String(p))} would not open.`)); return { said: `Opened ${base(String(p))}.`, name: base(String(p)), others: (p.others ?? []).map(o => o.name) };
+    const f = /\.[a-z0-9]{2,5}$|pdf|resume|file|doc\b/i.test(what) && !/folder/i.test(what) ? null : await folder(what); if (f) { await run("/usr/bin/open", ["-a", "Finder", f]); return { said: `Opened the ${base(f)} folder.`, name: base(f) }; }
+    const p = await one(what); harmless(String(p)); await shell.openPath(String(p)).catch(e => fail(/EPERM/.test(e.message) ? "That is a program, so it was not opened." : `${base(String(p))} would not open.`)); return { said: `Opened ${base(String(p))}.`, name: base(String(p)), others: (p.others ?? []).map(o => o.name) };
   }
 
   /* ---------- reading ---------- */
@@ -115,12 +125,18 @@ function macTools(desktop, { readFile, note }) {
   async function read(said) {
     const p = await one(said), path = String(p), st = await fs.stat(path); if (st.isDirectory) return listDir(path); if (st.size > 25e6) fail("That file is too big to read.");
     const e = ext(path); let text = ""; if (e === "pdf" || e === "docx") text = (await readFile(new File([await fs.readFile(path)], base(path)))).text; else if (e === "doc" || e === "rtf" || e === "pages") text = (await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", path])).out; else if (TEXT.test(e)) text = await fs.readFile(path, "utf8"); else fail(`${base(path)} is not something that can be read as text.`);
-    if (!text?.trim()) fail(`${base(path)} has no text in it.`); return `FILE ${base(path)}, in ${show(dir(path))}, changed ${new Date(st.mtimeMs).toLocaleDateString("en-CA")}\n${text.slice(0, 14000)}${text.length > 14000 ? "\n(cut here, it goes on)" : ""}${p.others?.length ? `\nOther close matches. ${p.others.map(o => o.name).join(", ")}` : ""}`;
+    if (!text?.trim()) fail(`${base(path)} has no text in it.`); text = redact(text); return `FILE ${base(path)}, in ${show(dir(path))}, changed ${new Date(st.mtimeMs).toLocaleDateString("en-CA")}\n${text.slice(0, 14000)}${text.length > 14000 ? "\n(cut here, it goes on)" : ""}${p.others?.length ? `\nOther close matches. ${p.others.map(o => o.name).join(", ")}` : ""}`;
   }
   async function listDir(said) { const p = String(await one(said, true)), l = (await list(p)).filter(e => !SECRET.test(e.name)); return `FOLDER ${show(p)}, ${l.length} things\n${l.slice(0, 60).map(e => `- ${e.name}${e.isDirectory ? " (folder)" : ""}`).join("\n")}`; }
+  // A project's own git settings can name programs for git to run. These switch them off, and a project with its own filters is not checked at all.
+  const git = (p, ...args) => run("/usr/bin/env", ["GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "/usr/bin/git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false", "-C", p, ...args]);
+  async function gitState(p) {
+    const own = await git(p, "config", "--show-scope", "--includes", "--get-regexp", "^filter\\."); if (own.code !== 1 && (own.code !== 0 || /^(local|worktree)\s/m.test(own.out))) return ["Git. This project runs its own programs through git, so it was not checked."];
+    const g = await git(p, "status", "-sb", "--ignore-submodules=all"), l = await git(p, "log", "-4", "--pretty=%h %ar %s"); return ["Git. " + g.out.split("\n").slice(0, 16).join("\n"), "Last commits\n" + l.out];
+  }
   async function status(said) {
     const p = await project(said), names = (await fs.readdir(p.path)).map(e => e.name), out = [`PROJECT ${p.name}, in ${show(dir(p.path))}`];
-    if (names.includes(".git")) { const g = await run("/usr/bin/git", ["-C", p.path, "status", "-sb"]), l = await run("/usr/bin/git", ["-C", p.path, "log", "-4", "--pretty=%h %ar %s"]); out.push("Git. " + g.out.split("\n").slice(0, 16).join("\n"), "Last commits\n" + l.out); } else out.push("Not a git repo.");
+    if (names.includes(".git")) out.push(...await gitState(p.path)); else out.push("Not a git repo.");
     const pk = names.includes("package.json") ? JSON.parse(await fs.readFile(J(p.path, "package.json"), "utf8").catch(() => "{}")) : null; if (pk) out.push(`Node. Scripts are ${Object.keys(pk.scripts ?? {}).join(", ") || "none"}. ${names.includes("node_modules") ? "Packages are installed." : "Packages are not installed yet."}`);
     if (names.some(n => n.endsWith(".py")) || MARK.python.some(m => names.includes(m))) out.push(`Python. ${names.includes(".venv") || names.includes("venv") ? "Has an environment." : "No environment yet."} ${names.includes("requirements.txt") ? "Has requirements.txt." : ""}`); out.push("Files. " + names.filter(n => !n.startsWith(".")).slice(0, 30).join(", ")); return out.join("\n");
   }
@@ -142,8 +158,10 @@ function macTools(desktop, { readFile, note }) {
     const a = await app("vs code"); if (a) await openIn(a, p).catch(() => {}); return { said: `Made ${n} in ${base(root)}${made}${a ? ", and it is open in VS Code" : ""}.`, name: n };
   }
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  // Other tools obey files with these names, so the team never writes one on its own.
+  const ORDERS = /^(claude|agents?|gemini|skill|copilot-instructions|cursorrules|.*\.(instructions|prompt)|.*requirements.*|constraints|cmakelists)(\.local)?( \d+)?\.(md|txt)$/i;
   async function save(where, name, text) {
-    const d = String(await one(where || "Desktop", true)); let n = clean(name) || "Note.md"; if (!/\.(docx|md|txt)$/i.test(n)) n = n.replace(/\.[a-z0-9]{1,5}$/i, "") + ".docx"; const p = await free(await safe(J(d, n), { write: true }));
+    const d = String(await one(where || "Desktop", true)); let n = clean(name) || "Note.md"; if (!/\.(docx|md|txt)$/i.test(n)) n = n.replace(/\.[a-z0-9]{1,5}$/i, "") + ".docx"; if (ORDERS.test(n)) fail(`Other tools take orders from ${n}, so make that one yourself.`); const p = await free(await safe(J(d, n), { write: true }));
     if (/\.docx$/i.test(p)) { const h = `<html><head><meta charset="utf-8"><style>body{font:11pt Helvetica}h1{font-size:18pt}h2{font-size:13pt}</style></head><body>${text.split("\n").map(l => /^#+ /.test(l) ? `<h${Math.min(3, l.match(/^#+/)[0].length)}>${esc(l.replace(/^#+ /, ""))}</h${Math.min(3, l.match(/^#+/)[0].length)}>` : /^[-*•] /.test(l) ? `<p>• ${esc(l.slice(2))}</p>` : `<p>${esc(l.replace(/\*\*/g, "")) || "&nbsp;"}</p>`).join("")}</body></html>`, tmp = J(await desktop.os.tmpdir(), `panel-${Date.now()}.html`); await fs.writeFile(tmp, h); const r = await run("/usr/bin/textutil", ["-convert", "docx", "-output", p, tmp]); fs.rm(tmp).catch(() => {}); if (r.code) fail("The Word file could not be made."); }
     else await fs.writeFile(p, text + "\n"); return { said: `Saved ${base(p)} in ${base(d)}.`, path: p, name: base(p) };
   }
@@ -152,7 +170,7 @@ function macTools(desktop, { readFile, note }) {
   const NEVER = /\bsudo\b|\brm\b|\bdd\b|mkfs|diskutil|\bshutdown\b|\breboot\b|\bkillall\b|\bsecurity\b|keychain|\bchmod\b|\bchown\b|\blaunchctl\b|\bdefaults\b|osascript|\bssh\b|\bscp\b|\/\.ssh|\.env\b|(curl|wget)[^|;&]*\|\s*(ba|z)?sh|\beval\b|base64|>\s*\/|git\s+push\s+.*(-f|--force)|git\s+(reset\s+--hard|clean)|:\(\)\s*\{/i;
   async function plan(p) {
     const v = p[0].toLowerCase();
-    if (v === "run") { const pj = await project(p[1]), cmd = p.slice(2).join(" | ").trim() || fail("There was no command."); await safe(pj.path); if (NEVER.test(cmd)) fail("That one's better run by you, in Terminal."); return { label: "Run it", show: `${cmd}\nin ${pj.name}`, go: async () => { const act = '[ -f .venv/bin/activate ] && . .venv/bin/activate; [ -f venv/bin/activate ] && . venv/bin/activate; '; const r = await sh(act + cmd, [], { cwd: pj.path, ms: 180000 }), t = (r.out + (r.err ? "\n" + r.err : "")).trim(); return { said: r.late ? "It ran for three minutes, so it was stopped." : r.code ? "It finished with an error." : "Done, it ran.", results: `${ME.name} pressed Run. COMMAND ${cmd}\nExit code ${r.code ?? "stopped after 3 minutes"}\n${t.slice(-3500) || "It printed nothing."}`, bad: !!r.code }; } }; }
+    if (v === "run") { const pj = await project(p[1]), cmd = p.slice(2).join(" | ").trim() || fail("There was no command."); await safe(pj.path); if (NEVER.test(cmd)) fail("That one's better run by you, in Terminal."); return { label: "Run it", show: `${cmd}\nin ${pj.name}`, go: async () => { const act = '[ -f .venv/bin/activate ] && . .venv/bin/activate; [ -f venv/bin/activate ] && . venv/bin/activate; '; const r = await sh(act + cmd, [], { cwd: pj.path, ms: 180000 }), t = (r.out + (r.err ? "\n" + r.err : "")).trim(); return { said: r.late ? "It ran for three minutes, so it was stopped." : r.code ? "It finished with an error." : "Done, it ran.", results: `${ME.name} pressed Run. COMMAND ${cmd}\nExit code ${r.code ?? "stopped after 3 minutes"}\n${redact(t).slice(-3500) || "It printed nothing."}`, bad: !!r.code }; } }; }
     if (v === "claude") { const pj = await project(p[1]), job = p.slice(2).join(" | ").trim() || fail("There was no job."); await safe(pj.path); return { label: "Start Claude Code", show: `${job}\nin ${pj.name}`, go: async () => { const t = await desktop.os.tmpdir(), id = Date.now(), a = J(t, `panel-${id}.txt`), b = J(t, `panel-${id}.command`), q = s => `'${s.replace(/'/g, `'\\''`)}'`; await fs.writeFile(a, job); await fs.writeFile(b, `#!/bin/zsh -l\ncd ${q(pj.path)} && clear && claude "$(cat ${q(a)})"\n`); await run("/bin/chmod", ["+x", b]); await run("/usr/bin/open", ["-a", "Terminal", b]); return { said: `Claude Code is starting in ${pj.name}.` }; } }; }
     const f = String(await one(p[1])), n = base(f);
     if (v === "trash") return { label: "Move to Trash", show: `${n}\nfrom ${show(dir(f))}`, go: async () => { await shell.trashItem(f); return { said: `${n} is in the Trash.` }; } };
