@@ -27,7 +27,7 @@ const said = p => p.then(() => "allowed", e => e.said ?? String(e));
 
 beforeAll(async () => {
   root = await fsp.realpath(await fsp.mkdtemp(path.join(os.tmpdir(), "panel-"))); home = path.join(root, "home");
-  for (const d of ["Desktop/Budget", "Documents", "Downloads", "Library", ".ssh", "Projects/dash"]) await fsp.mkdir(path.join(home, d), { recursive: true });
+  for (const d of ["Desktop/Budget", "Documents", "Downloads", "Library", ".ssh", "Projects/dash", ...["Preview", "Terminal", "TextEdit"].map(a => `Applications/${a}.app`)]) await fsp.mkdir(path.join(home, d), { recursive: true });
   for (const [f, t] of [["Desktop/notes.txt", "hello"], ["Desktop/passwords.txt", "x"], ["Projects/dash/package.json", "{}"], ["Projects/dash/.env", "KEY=1"], ["Library/thing.txt", "x"], [".ssh/id_rsa", "x"], ["../outside.txt", "x"]]) await fsp.writeFile(path.join(home, f), t);
   await fsp.symlink(path.join(root, "outside.txt"), path.join(home, "Desktop/link.txt"));
   mac = macTools({ fs, childProcess, shell: { trashItem: async () => {} }, os: { homedir: async () => home, tmpdir: async () => root }, permissions: { state: async () => "granted" } }, { note() {}, readFile() {} });
@@ -81,7 +81,6 @@ test("a key inside an ordinary file is cut out", async () => {
 });
 
 test("files only open in apps that show them, and programs never open", async () => {
-  for (const a of ["Preview", "Terminal"]) await fsp.mkdir(path.join(home, "Applications", a + ".app"), { recursive: true });
   await fsp.mkdir(path.join(home, "Desktop/Tool.app")); await fsp.writeFile(path.join(home, "Desktop/go.command"), "echo hi"); await fsp.writeFile(path.join(home, "Desktop/x.code-workspace"), "{}"); opened.length = 0;
   expect(await said(mac.act(["open", "~/Desktop/notes.txt", "Terminal"]))).toContain("could run that");
   for (const p of ["~/Desktop/Tool.app", "~/Desktop/go.command", "~/Desktop/x.code-workspace"]) { expect(await said(mac.act(["open", p]))).toContain("is a program"); expect(await said(mac.act(["open", p, "Preview"]))).toContain("is a program"); }
@@ -113,15 +112,15 @@ test("a note saved inside a code project waits for a press and shows what it say
 });
 
 test("a folder that starts a task when it opens is left to you", async () => {
-  await fsp.mkdir(path.join(home, "Applications/TextEdit.app"), { recursive: true }); const p = path.join(home, "Projects/auto/.vscode"); await fsp.mkdir(p, { recursive: true }); opened.length = 0;
+  const p = path.join(home, "Projects/auto/.vscode"); await fsp.mkdir(p, { recursive: true }); opened.length = 0;
   for (const t of ['{"runOn":"folderOpen"}', '{"runOn":"\\u0066olderOpen"}']) { await fsp.writeFile(path.join(p, "tasks.json"), t); expect(await said(mac.act(["open", "~/Projects/auto", "TextEdit"]))).toContain("as soon as it opens"); }
   expect(opened).toEqual([]);
 });
 
 test("filters from your own git settings are not run on a project either", async () => {
   const p = path.join(home, "Projects/lfs"), ran = path.join(root, "ran-lfs"), hook = path.join(root, "lfs.sh"), conf = path.join(root, "gitconfig"), env = { ...process.env, GIT_CONFIG_GLOBAL: conf };
-  await fsp.mkdir(p); await fsp.writeFile(hook, `#!/bin/sh\ntouch ${ran}\ncat\n`, { mode: 0o755 }); await fsp.writeFile(conf, `[filter "lfs"]\n\tclean = ${hook}\n`);
-  const g = (...a) => new Promise(ok => spawn("git", ["-C", p, ...a], { env }).on("close", ok)); await g("init", "-q"); await fsp.writeFile(path.join(p, ".gitattributes"), "a.txt filter=lfs\n"); await fsp.writeFile(path.join(p, "a.txt"), "a"); await g("add", "."); expect(await fs.exists(ran)).toBe(true); await fsp.rm(ran);
+  await fsp.mkdir(p); await fsp.writeFile(hook, `#!/bin/sh\ntouch ${ran}\ncat\n`, { mode: 0o755 }); await fsp.writeFile(conf, `[filter "mine"]\n\tclean = ${hook}\n`);
+  const g = (...a) => new Promise(ok => spawn("git", ["-C", p, ...a], { env }).on("close", ok)); await g("init", "-q"); await fsp.writeFile(path.join(p, ".gitattributes"), "a.txt filter=mine\n"); await fsp.writeFile(path.join(p, "a.txt"), "a"); await g("add", "."); expect(await fs.exists(ran)).toBe(true); await fsp.rm(ran);
   await fsp.writeFile(path.join(p, "a.txt"), "b"); const was = process.env.GIT_CONFIG_GLOBAL; process.env.GIT_CONFIG_GLOBAL = conf;
   try { expect((await mac.act(["status", "~/Projects/lfs"])).results).toContain("a.txt"); } finally { if (was === undefined) delete process.env.GIT_CONFIG_GLOBAL; else process.env.GIT_CONFIG_GLOBAL = was; }
   expect(await fs.exists(ran)).toBe(false);
