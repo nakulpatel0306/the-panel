@@ -13,13 +13,14 @@ ok() { [ -f "$2" ] && [ "$(shasum -a 256 "$2" | cut -c1-64)" = "$1" ]; }
 
 # archive name, then "sha256 path-in-archive destination" for each file to keep
 get() {
-  local url=$1 name=$2 need=0 line sum from to
+  local url=$1 name=$2 need=0 zip=-z line sum from to
   shift 2
+  case $url in *.bz2) zip=-j ;; esac
   for line in "$@"; do read -r sum from to <<<"$line"; ok "$sum" "$to" || need=1; done
   if [ $need = 0 ]; then echo "$name is already here"; return; fi
   echo "Downloading $name"
   mkdir -p "$tmp/$name"
-  curl -fsSL --retry 3 "$url" | tar -xf - -C "$tmp/$name" --strip-components 1
+  curl -fsSL --retry 3 "$url" | tar "$zip" -xf - -C "$tmp/$name" --strip-components 1
   for line in "$@"; do
     read -r sum from to <<<"$line"
     ok "$sum" "$tmp/$name/$from" || { echo "$name: $from doesn't match its checksum, so it wasn't used" >&2; return 1; }
