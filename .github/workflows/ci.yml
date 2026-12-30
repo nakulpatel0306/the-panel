@@ -15,6 +15,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       # The Mac tools call zsh by its path
-      - run: sudo apt-get install -y zsh && sudo ln -sf "$(command -v zsh)" /bin/zsh
+      - run: sudo apt-get install -y zsh
       - run: bun test tests
       - run: ./scripts/fetch-models.sh
