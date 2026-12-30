@@ -109,7 +109,10 @@ function macTools(desktop, { readFile, note }) {
   // Handing a file to a terminal or an installer can run it, so files only go to apps that show or edit them.
   const VIEWERS = /^(Visual Studio Code|Cursor|Zed|Windsurf|Xcode|Sublime Text|Nova|PyCharm|IntelliJ IDEA|WebStorm|Android Studio|TextEdit|Preview|Finder|Microsoft (Word|Excel|PowerPoint)|Pages|Numbers|Keynote|LibreOffice|Adobe Acrobat|Google Chrome|Safari|Firefox|Arc|Obsidian|Typora|Figma|Photos|QuickTime Player|VLC)\b/i;
   const TERMINALS = /^(Terminal|iTerm|Ghostty|Warp|kitty|Alacritty|WezTerm)\b/i;
-  async function fits(a, p) { harmless(p); const isDir = (await fs.stat(p)).isDirectory; if (!VIEWERS.test(a.name) && !(isDir && TERMINALS.test(a.name))) fail(`${a.name} could run that, so open it yourself.`); }
+  async function fits(a, p) { harmless(p); const isDir = (await fs.stat(p)).isDirectory; if (!VIEWERS.test(a.name) && !(isDir && TERMINALS.test(a.name))) fail(`${a.name} could run that, so open it yourself.`);
+    // An editor can be told to run a task as soon as a folder opens, and not all of them ask first.
+    const tasks = isDir ? J(p, ".vscode/tasks.json") : /\.code-workspace$/i.test(p) ? p : null, t = tasks && await fs.exists(tasks) ? String(await fs.readFile(tasks, "utf8")).replace(/\\u([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))) : "";
+    if (/folderOpen/i.test(t) && !TERMINALS.test(a.name)) fail(`${base(p)} runs something as soon as it opens, so open it yourself.`); }
   // sure is true when it was a clear match, so the app can skip asking Claude.
   async function open(what, inApp) {
     what = String(what ?? "").trim();
@@ -129,7 +132,7 @@ function macTools(desktop, { readFile, note }) {
   }
   async function listDir(said) { const p = String(await one(said, true)), l = (await list(p)).filter(e => !SECRET.test(e.name)); return `FOLDER ${show(p)}, ${l.length} things\n${l.slice(0, 60).map(e => `- ${e.name}${e.isDirectory ? " (folder)" : ""}`).join("\n")}`; }
   // A project's own git settings can name programs for git to run. These switch them off, and a project with its own filters is not checked at all.
-  const git = (p, ...args) => run("/usr/bin/env", ["GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "/usr/bin/git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false", "-C", p, ...args]);
+  const git = (p, ...args) => run("/usr/bin/env", ["GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=none", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "/usr/bin/git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false", "-C", p, ...args]);
   async function gitState(p) {
     const own = await git(p, "config", "--show-scope", "--includes", "--get-regexp", "^filter\\."); if (own.code !== 1 && (own.code !== 0 || /^(local|worktree)\s/m.test(own.out))) return ["Git. This project runs its own programs through git, so it was not checked."];
     const g = await git(p, "status", "-sb", "--ignore-submodules=all"), l = await git(p, "log", "-4", "--pretty=%h %ar %s"); return ["Git. " + g.out.split("\n").slice(0, 16).join("\n"), "Last commits\n" + l.out];
@@ -159,10 +162,12 @@ function macTools(desktop, { readFile, note }) {
   }
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   // Other tools obey files with these names, so the team never writes one on its own.
-  const ORDERS = /^(claude|agents?|gemini|skill|copilot-instructions|cursorrules|.*\.(instructions|prompt)|.*requirements.*|constraints|cmakelists)(\.local)?( \d+)?\.(md|txt)$/i;
+  const ORDERS = /^(claude|agents?|gemini|qwen|warp|skill|copilot-instructions|cursorrules|.*\.(instructions|prompt)|.*requirements.*|constraints|cmakelists)(\..*)?( \d+)?\.(md|txt)$/i;
+  async function inProject(d) { for (let p = d; p.startsWith(home + "/"); p = dir(p)) for (const m of Object.values(MARK).flat()) if (await fs.exists(J(p, m))) return true; return false; }
   async function save(where, name, text) {
     const d = String(await one(where || "Desktop", true)); let n = clean(name) || "Note.md"; if (!/\.(docx|md|txt)$/i.test(n)) n = n.replace(/\.[a-z0-9]{1,5}$/i, "") + ".docx"; if (ORDERS.test(n)) fail(`Other tools take orders from ${n}, so make that one yourself.`); const p = await free(await safe(J(d, n), { write: true }));
     if (/\.docx$/i.test(p)) { const h = `<html><head><meta charset="utf-8"><style>body{font:11pt Helvetica}h1{font-size:18pt}h2{font-size:13pt}</style></head><body>${text.split("\n").map(l => /^#+ /.test(l) ? `<h${Math.min(3, l.match(/^#+/)[0].length)}>${esc(l.replace(/^#+ /, ""))}</h${Math.min(3, l.match(/^#+/)[0].length)}>` : /^[-*•] /.test(l) ? `<p>• ${esc(l.slice(2))}</p>` : `<p>${esc(l.replace(/\*\*/g, "")) || "&nbsp;"}</p>`).join("")}</body></html>`, tmp = J(await desktop.os.tmpdir(), `panel-${Date.now()}.html`); await fs.writeFile(tmp, h); const r = await run("/usr/bin/textutil", ["-convert", "docx", "-output", p, tmp]); fs.rm(tmp).catch(() => {}); if (r.code) fail("The Word file could not be made."); }
+    else if (await inProject(d)) return { ask: { label: "Save it", show: `${base(p)}\nin ${show(d)}\n\n${text}`, go: async () => { const q = await free(p); await fs.writeFile(q, text + "\n"); return { said: `Saved ${base(q)} in ${base(d)}.` }; } } };
     else await fs.writeFile(p, text + "\n"); return { said: `Saved ${base(p)} in ${base(d)}.`, path: p, name: base(p) };
   }
 

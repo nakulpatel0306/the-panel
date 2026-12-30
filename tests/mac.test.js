@@ -99,5 +99,25 @@ test("checking a project never runs what its git settings name", async () => {
 });
 
 test("files that give other tools orders are never written", async () => {
-  for (const n of ["CLAUDE.md", "agents.md", "CLAUDE.local.md", "requirements.txt", "requirements-dev.txt"]) expect(await said(mac.save("~/Projects/dash", n, "x"))).toContain("make that one yourself");
+  for (const n of ["CLAUDE.md", "agents.md", "CLAUDE.local.md", "AGENTS.override.md", "requirements.txt", "requirements-dev.txt"]) expect(await said(mac.save("~/Projects/dash", n, "x"))).toContain("make that one yourself");
+});
+
+test("a note saved inside a code project waits for a press and shows what it says", async () => {
+  const { ask } = await mac.save("~/Projects/dash", "plan.md", "step one"), p = path.join(home, "Projects/dash/plan.md");
+  expect(ask.show).toContain("step one"); expect(await fs.exists(p)).toBe(false); await ask.go(); expect(await fsp.readFile(p, "utf8")).toBe("step one\n");
+});
+
+test("a folder that starts a task when it opens is left to you", async () => {
+  await fsp.mkdir(path.join(home, "Applications/TextEdit.app"), { recursive: true }); const p = path.join(home, "Projects/auto/.vscode"); await fsp.mkdir(p, { recursive: true }); opened.length = 0;
+  for (const t of ['{"runOn":"folderOpen"}', '{"runOn":"\\u0066olderOpen"}']) { await fsp.writeFile(path.join(p, "tasks.json"), t); expect(await said(mac.act(["open", "~/Projects/auto", "TextEdit"]))).toContain("as soon as it opens"); }
+  expect(opened).toEqual([]);
+});
+
+test("filters from your own git settings are not run on a project either", async () => {
+  const p = path.join(home, "Projects/lfs"), ran = path.join(root, "ran-lfs"), hook = path.join(root, "lfs.sh"), conf = path.join(root, "gitconfig"), env = { ...process.env, GIT_CONFIG_GLOBAL: conf };
+  await fsp.mkdir(p); await fsp.writeFile(hook, `#!/bin/sh\ntouch ${ran}\ncat\n`, { mode: 0o755 }); await fsp.writeFile(conf, `[filter "lfs"]\n\tclean = ${hook}\n`);
+  const g = (...a) => new Promise(ok => spawn("git", ["-C", p, ...a], { env }).on("close", ok)); await g("init", "-q"); await fsp.writeFile(path.join(p, ".gitattributes"), "a.txt filter=lfs\n"); await fsp.writeFile(path.join(p, "a.txt"), "a"); await g("add", "."); expect(await fs.exists(ran)).toBe(true); await fsp.rm(ran);
+  await fsp.writeFile(path.join(p, "a.txt"), "b"); const was = process.env.GIT_CONFIG_GLOBAL; process.env.GIT_CONFIG_GLOBAL = conf;
+  try { expect((await mac.act(["status", "~/Projects/lfs"])).results).toContain("a.txt"); } finally { if (was === undefined) delete process.env.GIT_CONFIG_GLOBAL; else process.env.GIT_CONFIG_GLOBAL = was; }
+  expect(await fs.exists(ran)).toBe(false);
 });
