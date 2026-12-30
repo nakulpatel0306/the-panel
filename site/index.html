@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Panel - A Team Of Five AI Characters For Your Mac</title>
+<meta name="description" content="Five chrome characters that float on your Mac. Talk to them, and they talk back and to each other, keep your tasks, find your files and look things up. Runs on your own Claude plan.">
+<meta property="og:title" content="The Panel">
+<meta property="og:description" content="A team of five AI characters that lives on your Mac. Talk to them, and they talk back and to each other.">
+<meta property="og:image" content="https://nakulpatel0306.github.io/the-panel/media/og.jpg">
+<meta property="og:url" content="https://nakulpatel0306.github.io/the-panel/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#e6e4f2">
+<link rel="icon" href="media/favicon.png">
+<link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+<link rel="preload" href="fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#top"><img src="media/icon.png" alt="" width="40" height="40">The Panel</a>
+  <nav aria-label="Page">
+    <a href="#team">The team</a><a href="#question">How it works</a><a href="#mac">On your Mac</a><a href="#privacy">Privacy</a><a href="#setup">Set it up</a>
+  </nav>
+  <a class="pill" href="https://github.com/nakulpatel0306/the-panel">GitHub</a>
+</header>
+
+<main id="top">
+<section class="hero">
+  <h1>A team of five that lives on your Mac</h1>
+  <p class="lede">Talk to them, and they answer out loud and argue with each other. They keep your tasks, find your files and look things up, all on your own Claude plan.</p>
+  <div class="actions"><button class="pill big" id="play" type="button">Hear them talk</button><a class="pill big clear" href="#setup">Set it up</a></div>
+  <div class="stage" id="stage">
+    <div class="visor" id="bubble"><b id="who">Milo</b><p id="line">Okay, so the essay and the interview are both on Thursday. Juno, Dex, who wants it?</p></div>
+    <div class="cast" id="cast"></div>
+  </div>
+</section>
+
+<section class="team" id="team" data-who="milo">
+  <h2>Everyone has a job, and an opinion</h2>
+  <div class="names" role="tablist" aria-label="The team" id="names"></div>
+  <div class="who" role="tabpanel" id="panel" aria-live="polite">
+    <canvas id="portrait" aria-hidden="true"></canvas>
+    <div><h3 id="role"></h3><p id="bio"></p><button class="pill" id="hear" type="button"></button></div>
+    <div><h3>Things to ask</h3><ul id="asks"></ul></div>
+  </div>
+</section>
+
+<section class="question" id="question">
+  <h2>One question, start to finish</h2>
+  <p class="intro">Five voices sounds like five times the cost. It isn’t: a single Claude call plays the whole team, and the app turns what it writes into speech and actions as it arrives.</p>
+  <blockquote>“What should tomorrow look like?”</blockquote>
+  <div class="sent">
+    <p><b>What goes to Claude</b> Only what the words call for. You said tomorrow, so your calendar goes along with your open tasks and notes about you.</p>
+    <p><b>What stays behind</b> Your emails, job tracker and goals. Claude only gets the counts, like three unread. If the team needs more, it asks the app for it and carries on.</p>
+  </div>
+  <div class="rows" role="table" aria-label="What Claude writes and what the app does with it">
+    <div role="row" class="head"><span role="columnheader">Claude writes</span><span role="columnheader">The app does</span></div>
+    <div role="row"><code role="cell">MILO&gt;YOU: Two things tomorrow, and they’re both big. Dex, Juno?</code><span role="cell">Milo says it, looking at you</span></div>
+    <div role="row"><code role="cell">DEX&gt;YOU: Interview first. You can’t get an extension on an interview.</code><span role="cell">Dex answers in his own voice</span></div>
+    <div role="row"><code role="cell">JUNO&gt;DEX: The essay’s half done, though. Give me nine to eleven.</code><span role="cell">Juno turns to Dex, and everyone looks over</span></div>
+    <div role="row"><code role="cell">TASK: Finish the essay | School | tomorrow, 9:00</code><span role="cell">It’s on your list, with an Undo and a reminder at nine</span></div>
+  </div>
+  <div class="free">
+    <h3>Some things never reach Claude at all</h3>
+    <p>The time, the weather, timers, reminders, typed tasks, music, and opening apps, folders, projects and sites are worked out on your Mac. Settings shows what you’ve used today.</p>
+  </div>
+</section>
+
+<section class="looks">
+  <h2>Out of the way until you need them</h2>
+  <figure class="wide"><img src="media/app-full.webp" width="2720" height="1700" loading="lazy" alt="The full window: the five characters under a speech bubble from Dex, with today’s tasks down the right side"><figcaption>The full window, with your day down the side.</figcaption></figure>
+  <div class="small">
+    <figure><img src="media/app-bar.webp" width="1040" height="388" loading="lazy" alt="The floating bar: five small heads, a mic button and Dex’s answer below"><figcaption>The bar. It floats over your other windows and grows when somebody has something to say.</figcaption><p class="keys">Press <kbd>Option</kbd> <kbd>Shift</kbd> <kbd>T</kbd> from any app to start talking. There’s a menu bar item too.</p></figure>
+    <figure><img src="media/app-card.webp" width="800" height="724" loading="lazy" alt="The card: the five characters with name tags, two of them with a hand raised"><figcaption>The card. A raised hand means something is due.</figcaption></figure>
+  </div>
+</section>
+
+<section class="mac" id="mac">
+  <h2>What they can do on your Mac</h2>
+  <p class="intro">You say it loosely, like “open the budget folder” or “where was I in my last project”, and they find it. How much they can do alone depends on what could go wrong.</p>
+  <div class="tiers">
+    <div><h3>Right away</h3><p>Open apps, files, folders and sites, or a project in your editor. Find and read files, including PDF and Word. Check a project’s git status. Play and pause music.</p></div>
+    <div><h3>New things only</h3><p>Start a Python or Node project, make a virtual environment, save a Word or Markdown file. If the name is taken, you get a second file, never a replaced one.</p></div>
+    <div><h3>After you press a button</h3><p>Move, copy, rename or trash a file, run a command, or start Claude Code on a job. You see exactly what will happen first.</p></div>
+    <div><h3>Never</h3><p>Read passwords, keys, <code>.env</code> files or anything outside your home folder. Run <code>sudo</code>, <code>rm</code> or a force push. Send, post, apply or buy.</p></div>
+  </div>
+</section>
+
+<section class="privacy" id="privacy">
+  <h2>What leaves your Mac, and what doesn’t</h2>
+  <dl>
+    <div><dt>Your voice</dt><dd>In the app, a small speech model called Moonshine turns it into words on your Mac. The recording isn’t sent or saved.</dd></div>
+    <div><dt>Their voices</dt><dd>Made on your Mac too. A light set works straight away, and a fuller set is one download of about 450 MB.</dd></div>
+    <div><dt>Your questions</dt><dd>Go to Claude, along with the tasks, notes, calendar or file text the question needs.</dd></div>
+    <div><dt>Tasks, notes and chats</dt><dd>Saved in a private database that belongs to your own copy. Only you can read it.</dd></div>
+    <div><dt>Weather, news and lookups</dt><dd>Open-Meteo gets your town’s location. Headlines come from Google News, Hacker News and TechCrunch. Web questions go through Claude Code, or Wikipedia without it.</dd></div>
+    <div><dt>Calendar and email</dt><dd>Read through your own Claude connectors, and only if you allow them. The team can’t send mail.</dd></div>
+  </dl>
+</section>
+
+<section class="setup" id="setup">
+  <h2>Set up your own</h2>
+  <p class="intro">The Panel is a Claude artifact that installs as a Mac app, so everyone runs a private copy of their own. You’ll need a Mac, the Claude desktop app and Claude Code, all signed in to the same account.</p>
+  <ol>
+    <li><h3>Get the code and the speech models</h3><p>About 75 MB, checked as it downloads.</p><pre><code>git clone https://github.com/nakulpatel0306/the-panel.git
+cd the-panel
+./scripts/fetch-models.sh</code></pre></li>
+    <li><h3>Tell them who you are</h3><p>Open <code>app/config.js</code> and change the name, town and anything else you like. It’s one short file.</p></li>
+    <li><h3>Publish your private copy</h3><p>Run <code>claude</code> in the folder and ask:</p><pre><code>Publish the app folder as a new artifact called The Panel,
+and declare the capabilities in capabilities.json.</code></pre></li>
+    <li><h3>Install it</h3><p>Open the artifact in the Claude desktop app and choose <b>Install as app</b> from its menu. Open The Panel, press <b>Turn them on</b> and say yes to what it asks.</p></li>
+  </ol>
+  <p class="more">The <a href="https://github.com/nakulpatel0306/the-panel/blob/main/docs/setup.md">setup guide</a> covers trackers, connectors, the fuller voices and fixes for common problems.</p>
+</section>
+</main>
+
+<footer>
+  <img src="media/icon.png" alt="" width="72" height="72">
+  <p>Built by <a href="https://nakul-patel.dev">Nakul Patel</a>. The code is <a href="https://github.com/nakulpatel0306/the-panel">on GitHub</a> under the MIT license. Not made or endorsed by Anthropic.</p>
+</footer>
+<script src="cast.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    # The website has nothing to test
+    paths-ignore: ['site/**', '**.md']
+  pull_request:
+    paths-ignore: ['site/**', '**.md']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      # The Mac tools call zsh by its path
+      - run: sudo apt-get install -y zsh && sudo ln -sf "$(command -v zsh)" /bin/zsh
+      - run: bun test tests
+      - run: ./scripts/fetch-models.sh

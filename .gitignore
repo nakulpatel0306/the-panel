@@ -1,0 +1,10 @@
+.DS_Store
+.cache/
+bars.png
+
+# Fetched by scripts/fetch-models.sh
+app/ear/*.bin
+app/ear/tokens.txt
+app/ear/ort*
+app/light/*.bin
+app/voice/phonemizer.js

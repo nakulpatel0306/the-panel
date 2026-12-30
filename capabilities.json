@@ -1,0 +1,25 @@
+{
+  "db": {
+    "rules": [
+      { "path": "panel", "read": "owner", "write": "owner" },
+      { "path": "chats", "read": "owner", "write": "owner" },
+      { "path": "notes", "read": "owner", "write": "owner" },
+      { "path": "tasks", "read": "owner", "write": "owner" },
+      { "path": "days", "read": "owner", "write": "owner" }
+    ]
+  },
+  "desktop": {},
+  "dictation": {},
+  "mcp": {
+    "servers": [
+      { "server": "Claude Docs", "tools": ["read"] },
+      { "server": "Google Calendar", "tools": ["list_events", "create_event"] },
+      { "server": "Gmail", "tools": ["search_threads"] },
+      { "server": "Claude Code Remote", "tools": ["list_triggers", "fire_trigger"] }
+    ]
+  },
+  "microphone": {},
+  "sample": { "images": true },
+  "tts": {},
+  "ui": { "claims": "all" }
+}
