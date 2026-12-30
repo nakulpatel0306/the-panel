@@ -23,7 +23,7 @@ function macTools(desktop, { readFile, note }) {
   const KEYS = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)|\b(AKIA|ASIA)[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAIza[\w-]{30,}/g;
   const redact = t => t.replace(KEYS, "[key removed]");
   // Things that run when they are opened. Some of them look like folders.
-  const PROGRAM = /\.(app|appex|command|tool|terminal|workflow|action|service|pkg|mpkg|dmg|prefpane|saver|plugin|bundle|kext|scptd?|applescript|jar|jnlp|webloc|inetloc|fileloc|url)$/i;
+  const PROGRAM = /\.(app|appex|command|tool|terminal|workflow|action|service|pkg|mpkg|dmg|prefpane|saver|plugin|bundle|kext|scptd?|applescript|jar|jnlp|webloc|inetloc|fileloc|url|code-workspace)$/i;
   const harmless = p => p.split("/").some(x => PROGRAM.test(x)) ? fail("That is a program, so it was not opened.") : p;
   async function safe(p, { write = false } = {}) {
     let real = await fs.realpath(p).catch(() => null); if (!real) { if (!write) fail(`${base(p)} is not there.`); real = J(await fs.realpath(dir(p)).catch(() => fail("That folder is not there.")), base(p)); }
@@ -82,11 +82,12 @@ function macTools(desktop, { readFile, note }) {
 
   /* ---------- projects ---------- */
   const MARK = { python: ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile", "manage.py", ".venv", "venv"], node: ["package.json"], other: [".git", "Cargo.toml", "go.mod", "pom.xml", "Package.swift", "Makefile"] };
+  const marks = names => { const has = n => names.some(e => e.name === n); return { python: MARK.python.some(has) || names.some(e => e.name.endsWith(".py")), node: MARK.node.some(has), other: MARK.other.some(has) }; };
   async function projects(kind) {
     if (!projCache || Date.now() - projCache.at > 6e5) {
       const out = [], roots = ["Projects", ...ME.folders, "Sites", "Desktop", "Documents", "Developer", "code", "repos", "github", ""].map(x => J(home, x)), seen = new Set();
-      const look = async (p, d) => { if (seen.has(p) || out.length > 160) return; seen.add(p); const names = (await fs.readdir(p).catch(() => [])).map(e => e), has = n => names.some(e => e.name === n), py = MARK.python.some(has) || names.filter(e => e.name.endsWith(".py")).length > 0, nd = MARK.node.some(has);
-        if (p !== home && (py || nd || MARK.other.some(has))) { out.push({ path: p, name: base(p), python: py, node: nd, venv: has(".venv") ? ".venv" : has("venv") ? "venv" : "", at: (await fs.stat(p).catch(() => null))?.mtimeMs ?? 0 }); if (!has("packages") && !has("apps")) return; }
+      const look = async (p, d) => { if (seen.has(p) || out.length > 160) return; seen.add(p); const names = (await fs.readdir(p).catch(() => [])).map(e => e), has = n => names.some(e => e.name === n), { python: py, node: nd, other } = marks(names);
+        if (p !== home && (py || nd || other)) { out.push({ path: p, name: base(p), python: py, node: nd, venv: has(".venv") ? ".venv" : has("venv") ? "venv" : "", at: (await fs.stat(p).catch(() => null))?.mtimeMs ?? 0 }); if (!has("packages") && !has("apps")) return; }
         if (d > 0) for (const e of names) if (e.isDirectory && !SKIP.test(e.name) && !["Music", "Movies", "Pictures", "Public"].includes(e.name)) await look(J(p, e.name), d - 1); };
       for (const r of roots) if (await fs.exists(r).catch(() => false)) await look(r, r === home ? 1 : 2); projCache = { at: Date.now(), list: out.sort((a, b) => b.at - a.at) };
     }
@@ -111,7 +112,7 @@ function macTools(desktop, { readFile, note }) {
   const TERMINALS = /^(Terminal|iTerm|Ghostty|Warp|kitty|Alacritty|WezTerm)\b/i;
   async function fits(a, p) { harmless(p); const isDir = (await fs.stat(p)).isDirectory; if (!VIEWERS.test(a.name) && !(isDir && TERMINALS.test(a.name))) fail(`${a.name} could run that, so open it yourself.`);
     // An editor can be told to run a task as soon as a folder opens, and not all of them ask first.
-    const tasks = isDir ? J(p, ".vscode/tasks.json") : /\.code-workspace$/i.test(p) ? p : null, t = tasks && await fs.exists(tasks) ? String(await fs.readFile(tasks, "utf8")).replace(/\\u([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))) : "";
+    const tasks = J(p, ".vscode/tasks.json"), t = isDir && await fs.exists(tasks) ? String(await fs.readFile(tasks, "utf8")).replace(/\\u([0-9a-f]{4})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))) : "";
     if (/folderOpen/i.test(t) && !TERMINALS.test(a.name)) fail(`${base(p)} runs something as soon as it opens, so open it yourself.`); }
   // sure is true when it was a clear match, so the app can skip asking Claude.
   async function open(what, inApp) {
@@ -163,7 +164,10 @@ function macTools(desktop, { readFile, note }) {
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   // Other tools obey files with these names, so the team never writes one on its own.
   const ORDERS = /^(claude|agents?|gemini|qwen|warp|skill|copilot-instructions|cursorrules|.*\.(instructions|prompt)|.*requirements.*|constraints|cmakelists)(\..*)?( \d+)?\.(md|txt)$/i;
-  async function inProject(d) { for (let p = d; p.startsWith(home + "/"); p = dir(p)) for (const m of Object.values(MARK).flat()) if (await fs.exists(J(p, m))) return true; return false; }
+  // True for a project and anything inside one. When it can't tell, the answer is yes, so you get asked.
+  async function inProject(d) {
+    try { const H = await fs.realpath(home); let p = await fs.realpath(d); if (p !== H && !p.startsWith(H + "/")) return true; for (;; p = dir(p)) { if (Object.values(marks(await fs.readdir(p))).some(Boolean)) return true; if (p === H) return false; } } catch { return true; }
+  }
   async function save(where, name, text) {
     const d = String(await one(where || "Desktop", true)); let n = clean(name) || "Note.md"; if (!/\.(docx|md|txt)$/i.test(n)) n = n.replace(/\.[a-z0-9]{1,5}$/i, "") + ".docx"; if (ORDERS.test(n)) fail(`Other tools take orders from ${n}, so make that one yourself.`); const p = await free(await safe(J(d, n), { write: true }));
     if (/\.docx$/i.test(p)) { const h = `<html><head><meta charset="utf-8"><style>body{font:11pt Helvetica}h1{font-size:18pt}h2{font-size:13pt}</style></head><body>${text.split("\n").map(l => /^#+ /.test(l) ? `<h${Math.min(3, l.match(/^#+/)[0].length)}>${esc(l.replace(/^#+ /, ""))}</h${Math.min(3, l.match(/^#+/)[0].length)}>` : /^[-*•] /.test(l) ? `<p>• ${esc(l.slice(2))}</p>` : `<p>${esc(l.replace(/\*\*/g, "")) || "&nbsp;"}</p>`).join("")}</body></html>`, tmp = J(await desktop.os.tmpdir(), `panel-${Date.now()}.html`); await fs.writeFile(tmp, h); const r = await run("/usr/bin/textutil", ["-convert", "docx", "-output", p, tmp]); fs.rm(tmp).catch(() => {}); if (r.code) fail("The Word file could not be made."); }

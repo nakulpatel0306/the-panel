@@ -82,9 +82,9 @@ test("a key inside an ordinary file is cut out", async () => {
 
 test("files only open in apps that show them, and programs never open", async () => {
   for (const a of ["Preview", "Terminal"]) await fsp.mkdir(path.join(home, "Applications", a + ".app"), { recursive: true });
-  await fsp.mkdir(path.join(home, "Desktop/Tool.app")); await fsp.writeFile(path.join(home, "Desktop/go.command"), "echo hi"); opened.length = 0;
+  await fsp.mkdir(path.join(home, "Desktop/Tool.app")); await fsp.writeFile(path.join(home, "Desktop/go.command"), "echo hi"); await fsp.writeFile(path.join(home, "Desktop/x.code-workspace"), "{}"); opened.length = 0;
   expect(await said(mac.act(["open", "~/Desktop/notes.txt", "Terminal"]))).toContain("could run that");
-  for (const p of ["~/Desktop/Tool.app", "~/Desktop/go.command"]) { expect(await said(mac.act(["open", p]))).toContain("is a program"); expect(await said(mac.act(["open", p, "Preview"]))).toContain("is a program"); }
+  for (const p of ["~/Desktop/Tool.app", "~/Desktop/go.command", "~/Desktop/x.code-workspace"]) { expect(await said(mac.act(["open", p]))).toContain("is a program"); expect(await said(mac.act(["open", p, "Preview"]))).toContain("is a program"); }
   expect(opened).toEqual([]);
   await mac.act(["open", "~/Projects/dash", "Terminal"]); await mac.act(["open", "~/Desktop/Budget"]); expect(opened.length).toBe(2);
 });
@@ -105,6 +105,11 @@ test("files that give other tools orders are never written", async () => {
 test("a note saved inside a code project waits for a press and shows what it says", async () => {
   const { ask } = await mac.save("~/Projects/dash", "plan.md", "step one"), p = path.join(home, "Projects/dash/plan.md");
   expect(ask.show).toContain("step one"); expect(await fs.exists(p)).toBe(false); await ask.go(); expect(await fsp.readFile(p, "utf8")).toBe("step one\n");
+  await fsp.mkdir(path.join(home, "Documents/scripts/notes"), { recursive: true }); await fsp.writeFile(path.join(home, "Documents/scripts/run.py"), "");
+  expect((await mac.save("~/Documents/scripts/notes", "plan.md", "x")).ask.label).toBe("Save it");
+  const alias = path.join(root, "alias"); await fsp.symlink(home, alias); // a home folder reached through a link
+  const linked = macTools({ fs, childProcess, shell: {}, os: { homedir: async () => alias, tmpdir: async () => root }, permissions: { state: async () => "granted" } }, { note() {}, readFile() {} }); await linked.ready();
+  expect((await linked.save("~/Projects/dash", "plan.md", "x")).ask.label).toBe("Save it"); expect((await linked.save("~/Desktop", "linked.md", "x")).said).toContain("Saved");
 });
 
 test("a folder that starts a task when it opens is left to you", async () => {
