@@ -68,7 +68,7 @@ to one of them.
 | --- | --- |
 | **Right away** | Open apps, files, folders, sites and projects, find and read files, check a project's git status, play music |
 | **New things only** | New Python or Node project, virtual environment, saving a Word, Markdown or text file. Nothing is ever overwritten |
-| **After you press a button** | Move, copy, rename, trash, run a command, start Claude Code on a job |
+| **After you press a button** | Save a text file in a code project. Move, copy, rename, trash, run a command, start Claude Code on a job |
 | **Never** | Read keys, passwords, `.env` files, hidden files, Library or anything outside your home folder. Run `sudo`, `rm`, a force push and the like. Send, post, apply or buy |
 
 These rules live in [`app/mac.js`](app/mac.js), and [`tests/mac.test.js`](tests/mac.test.js) checks them on a
